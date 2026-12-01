@@ -1,24 +1,9 @@
-<div class="page-heading">
+<div class="page-heading catalog-heading">
     <h1 id="catalog-heading">Book catalog</h1>
     <a class="button button-primary" href="#!/books/new">
         <span class="plus-icon" aria-hidden="true"></span> Add book
     </a>
 </div>
-
-<dl class="summary-grid" aria-label="Catalog totals">
-    <div class="summary-card">
-        <dt><span class="summary-marker" aria-hidden="true"></span>Total books</dt>
-        <dd ng-bind="catalog.summary ? (catalog.summary.total | number) : '—'"></dd>
-    </div>
-    <div class="summary-card summary-available">
-        <dt><span class="summary-marker" aria-hidden="true"></span>Available</dt>
-        <dd ng-bind="catalog.summary ? (catalog.summary.available | number) : '—'"></dd>
-    </div>
-    <div class="summary-card summary-borrowed">
-        <dt><span class="summary-marker" aria-hidden="true"></span>Borrowed</dt>
-        <dd ng-bind="catalog.summary ? (catalog.summary.borrowed | number) : '—'"></dd>
-    </div>
-</dl>
 
 <div id="catalog-notice" class="notice notice-success" role="status" tabindex="-1" ng-show="catalog.notice">
     <span class="check-icon" aria-hidden="true"></span>
@@ -26,6 +11,21 @@
 </div>
 
 <section class="panel catalog-panel" aria-label="Books">
+    <dl class="summary-grid" aria-label="Catalog totals">
+        <div class="summary-entry">
+            <dt>Total books</dt>
+            <dd ng-bind="catalog.summary ? (catalog.summary.total | number) : '—'"></dd>
+        </div>
+        <div class="summary-entry summary-available">
+            <dt>Available</dt>
+            <dd ng-bind="catalog.summary ? (catalog.summary.available | number) : '—'"></dd>
+        </div>
+        <div class="summary-entry summary-borrowed">
+            <dt>Borrowed</dt>
+            <dd ng-bind="catalog.summary ? (catalog.summary.borrowed | number) : '—'"></dd>
+        </div>
+    </dl>
+
     <form class="catalog-filters" name="catalogFilters" role="search" aria-label="Find books" novalidate>
         <div class="field field-search">
             <label for="book-search">Search</label>

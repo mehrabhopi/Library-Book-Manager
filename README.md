@@ -43,6 +43,8 @@ On macOS or Linux, use `.venv/bin/python -m pytest backend/tests`. Tests use iso
 
 The catalog supports title and author search, category filtering, and sorting. A loan records the borrower's name against the book. A loan must be returned before the same book can be borrowed again or deleted. The database enforces these rules within the write operation so overlapping requests cannot bypass them.
 
+Rethink Sans and Hedvig Letters Serif are served locally. Their SIL Open Font License text is included in `frontend/assets/fonts/`.
+
 ## API
 
 Use `Content-Type: application/json` when sending a request body. Fields for creating or replacing a book are `title`, `author`, `category`, and `published_year`. `category` is optional. `published_year` is an integer from 1900 through the current year. Errors contain a readable `error` message.
