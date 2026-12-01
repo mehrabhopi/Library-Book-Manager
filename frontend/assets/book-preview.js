@@ -51,17 +51,21 @@
             return guide.map(([heading, text]) => ({ heading, text }));
         }
         const shelf = book.category ? `the ${book.category} section` : 'the general collection';
+        const availability = book.digital && !book.total_copies
+            ? { heading: 'Reading the digital edition', text: 'You can open the complete edition in the browser or save the PDF for offline reading. The source links on the record lead to the original edition and text.' }
+            : { heading: 'Finding a copy', text: 'The availability on this record shows the copies that can be checked out now. Members can place a reservation from the catalog.' };
         return [
             { heading: 'Catalog record', text: `${book.title} was published in ${book.published_year}. The library files this title by ${book.author} in ${shelf}.` },
-            { heading: 'Finding a copy', text: 'The availability on this record shows the copies that can be checked out now. Signed-in members can place a reservation from the catalog.' }
+            availability
         ];
     }
 
     angular.module('libraryApp').controller('BookPreviewController', [
-        '$routeParams', '$timeout', '$document', 'BookService', 'Api',
-        function ($routeParams, $timeout, $document, BookService, Api) {
+        '$routeParams', '$timeout', '$document', 'BookService', 'Api', 'currentUser',
+        function ($routeParams, $timeout, $document, BookService, Api, currentUser) {
             const vm = this;
             vm.currentPage = 0;
+            vm.user = currentUser;
 
             vm.load = function () {
                 vm.loading = true;

@@ -29,6 +29,8 @@
                 </div>
             </div>
             <p class="preview-guide-label" ng-if="!reader.book.digital">Library reading guide</p>
+            <a class="button button-primary preview-borrow" ng-if="!reader.user && reader.book.available_copies > 0"
+               ng-href="#!/join?book={{reader.book.id}}">Borrow</a>
         </div>
         <div class="preview-reader" id="book-reader" aria-label="Book preview pages">
             <div class="reader-stage" aria-live="polite" aria-atomic="true">

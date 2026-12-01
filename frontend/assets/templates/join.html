@@ -1,0 +1,78 @@
+<div class="editor-shell">
+    <a class="back-link" href="#!/books">Book catalog</a>
+    <div class="page-heading editor-heading">
+        <h1 ng-bind="join.hasBookRequest ? 'Create account and borrow' : 'Create member account'"></h1>
+    </div>
+
+    <section class="panel" aria-label="New member details" ng-attr-aria-busy="{{!!(join.loading || join.saving)}}">
+        <div class="panel-state" ng-if="join.loading" role="status"><span class="spinner" aria-hidden="true"></span> Loading book…</div>
+        <div class="panel-state panel-error" ng-if="!join.loading && join.bookError">
+            <p role="alert" ng-bind="join.bookError"></p>
+            <div class="join-error-actions">
+                <a class="button button-secondary" href="#!/books">Browse catalog</a>
+                <button class="button button-secondary" type="button" ng-if="join.retryBook" ng-click="join.loadBook()">Retry</button>
+                <a class="button button-secondary" href="#!/join" ng-if="!join.retryBook">Create an account only</a>
+            </div>
+        </div>
+        <div class="account-profile" ng-if="!join.loading && !join.bookError && join.book">
+            <strong ng-bind="join.book.title"></strong>
+            <span>14-day loan</span>
+        </div>
+        <form id="join-form" class="book-form" name="joinForm" novalidate ng-submit="join.submit(joinForm)"
+              ng-if="!join.loading && !join.bookError">
+            <fieldset ng-disabled="join.saving">
+                <legend class="sr-only">Member account details</legend>
+                <div class="field">
+                    <label for="join-name">Full name</label>
+                    <input id="join-name" name="fullName" type="text" maxlength="100" autocomplete="name" required
+                           ng-model="join.profile.display_name"
+                           ng-attr-aria-invalid="{{!!((joinForm.$submitted || joinForm.fullName.$touched) && joinForm.fullName.$invalid)}}"
+                           ng-attr-aria-describedby="{{(joinForm.$submitted || joinForm.fullName.$touched) && joinForm.fullName.$invalid ? 'join-name-error' : undefined}}">
+                    <p class="field-error" id="join-name-error" ng-if="(joinForm.$submitted || joinForm.fullName.$touched) && joinForm.fullName.$invalid">Enter your full name.</p>
+                </div>
+                <div class="field">
+                    <label for="join-phone">Phone number</label>
+                    <input id="join-phone" name="phone" type="tel" maxlength="40" autocomplete="tel" required
+                           ng-pattern="join.phonePattern" ng-model="join.profile.phone" aria-describedby="join-phone-hint"
+                           ng-attr-aria-invalid="{{!!((joinForm.$submitted || joinForm.phone.$touched) && joinForm.phone.$invalid)}}">
+                    <p class="field-hint" id="join-phone-hint">Use 7 to 15 digits, with a country code if needed.</p>
+                    <p class="field-error" ng-if="(joinForm.$submitted || joinForm.phone.$touched) && joinForm.phone.$invalid">Enter a valid phone number.</p>
+                </div>
+                <div class="field">
+                    <label for="join-address">Address</label>
+                    <textarea id="join-address" name="address" maxlength="300" rows="2" autocomplete="street-address" required
+                              ng-model="join.profile.address"
+                              ng-attr-aria-invalid="{{!!((joinForm.$submitted || joinForm.address.$touched) && joinForm.address.$invalid)}}"
+                              ng-attr-aria-describedby="{{(joinForm.$submitted || joinForm.address.$touched) && joinForm.address.$invalid ? 'join-address-error' : undefined}}"></textarea>
+                    <p class="field-error" id="join-address-error" ng-if="(joinForm.$submitted || joinForm.address.$touched) && joinForm.address.$invalid">Enter your address.</p>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="join-username">Username</label>
+                        <input id="join-username" name="username" type="text" maxlength="32" autocomplete="username" autocapitalize="none" required
+                               ng-pattern="/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/" ng-model="join.profile.username" aria-describedby="join-username-hint"
+                               ng-attr-aria-invalid="{{!!((joinForm.$submitted || joinForm.username.$touched) && joinForm.username.$invalid)}}">
+                        <p class="field-hint" id="join-username-hint">Use 3 to 32 characters. Start with a letter or number. Dots, underscores, and hyphens are allowed.</p>
+                        <p class="field-error" ng-if="(joinForm.$submitted || joinForm.username.$touched) && joinForm.username.$invalid">Enter a valid username.</p>
+                    </div>
+                    <div class="field">
+                        <label for="join-password">Password</label>
+                        <input id="join-password" name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password" required
+                               ng-trim="false" ng-model="join.profile.password" aria-describedby="join-password-hint"
+                               ng-attr-aria-invalid="{{!!((joinForm.$submitted || joinForm.password.$touched) && joinForm.password.$invalid)}}">
+                        <p class="field-hint" id="join-password-hint">Use 10 to 128 characters.</p>
+                        <p class="field-error" ng-if="(joinForm.$submitted || joinForm.password.$touched) && joinForm.password.$invalid">Enter a password with at least 10 characters.</p>
+                    </div>
+                </div>
+            </fieldset>
+            <p id="join-error" class="notice notice-error" role="alert" ng-if="join.error" ng-bind="join.error"></p>
+            <div class="form-actions">
+                <a class="button button-secondary" href="#!/books" ng-attr-aria-disabled="{{!!join.saving}}"
+                   ng-click="join.saving && $event.preventDefault()">Cancel</a>
+                <button class="button button-primary" type="submit" ng-disabled="join.saving"
+                        ng-bind="join.saving ? 'Creating account…' : (join.hasBookRequest ? 'Create account and borrow' : 'Create member account')"></button>
+            </div>
+        </form>
+        <div class="auth-alternate" ng-if="!join.loading && !join.bookError"><a href="#!/login">Already have an account? Sign in</a></div>
+    </section>
+</div>

@@ -9,13 +9,14 @@ from flask import Blueprint, abort, current_app, g, jsonify, request, session
 from flask.cli import with_appcontext
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .db import get_db
+from .db import get_db, write_transaction
 
 
 auth = Blueprint("auth", __name__)
 ROLES = ("admin", "librarian", "member")
 USERNAME = re.compile(r"[a-z0-9][a-z0-9._-]{2,31}", re.IGNORECASE | re.ASCII)
 USER_ID = re.compile(r"[0-9]{1,19}")
+PHONE_NUMBER = re.compile(r"\+?[\d(). \u00a0-]{1,40}")
 READ_METHODS = {"GET", "HEAD", "OPTIONS"}
 UNKNOWN_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32), method="scrypt")
 SCHEMA = """
@@ -26,7 +27,9 @@ CREATE TABLE IF NOT EXISTS users (
     role TEXT NOT NULL CHECK (role IN ('admin', 'librarian', 'member')),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     password_hash TEXT NOT NULL,
-    session_version INTEGER NOT NULL DEFAULT 0
+    session_version INTEGER NOT NULL DEFAULT 0,
+    phone TEXT,
+    address TEXT
 );
 CREATE TABLE IF NOT EXISTS auth_settings (
     key TEXT PRIMARY KEY,
@@ -43,6 +46,11 @@ CREATE TABLE IF NOT EXISTS auth_sessions (
 def init_auth():
     connection = get_db()
     connection.executescript(SCHEMA)
+    with write_transaction() as connection:
+        columns = {column["name"] for column in connection.execute("PRAGMA table_info(users)")}
+        for name in ("phone", "address"):
+            if name not in columns:
+                connection.execute(f"ALTER TABLE users ADD COLUMN {name} TEXT")
     if current_app.secret_key is not None and not isinstance(current_app.secret_key, (str, bytes)):
         raise ValueError("LIBRARY_SECRET_KEY must be a string.")
     if not current_app.secret_key:
@@ -68,6 +76,20 @@ def _public_user(row):
     }
 
 
+def _admin_user(row):
+    profile = _public_user(row)
+    for field in ("phone", "address"):
+        if row[field] is not None:
+            profile[field] = row[field]
+    return profile
+
+
+def _parse_user_id(value):
+    if not USER_ID.fullmatch(value) or not 1 <= int(value) <= 2**63 - 1:
+        abort(404, description="Account not found.")
+    return int(value)
+
+
 def _user_row(connection, user_id):
     return connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
 
@@ -83,7 +105,8 @@ def current_user():
         if token:
             user = get_db().execute(
                 """
-                SELECT users.* FROM auth_sessions
+                SELECT users.id, users.username, users.display_name, users.role, users.is_active, users.session_version
+                FROM auth_sessions
                 JOIN users ON users.id = auth_sessions.user_id
                 WHERE token_hash = ? AND expires_at > ? AND users.is_active = 1
                 """,
@@ -134,13 +157,13 @@ def prevent_api_caching(response):
     return response
 
 
-def _session_response():
+def _session_response(**details):
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_urlsafe(32)
-    return jsonify(user=current_user(), csrf_token=session["csrf_token"])
+    return jsonify(user=current_user(), csrf_token=session["csrf_token"], **details)
 
 
-def _replace_session(user=None):
+def _replace_session(user=None, **details):
     previous_token = session.get("auth_token")
     token = secrets.token_urlsafe(32) if user is not None else None
     if previous_token or token:
@@ -163,7 +186,7 @@ def _replace_session(user=None):
         session.permanent = True
         session["auth_token"] = token
         session["session_version"] = user["session_version"]
-    return _session_response()
+    return _session_response(**details)
 
 
 def _json_body():
@@ -210,6 +233,32 @@ def _account_fields(payload, *, new_account):
     return username, display_name, role, active
 
 
+def _phone(value):
+    if (
+        not isinstance(value, str)
+        or not PHONE_NUMBER.fullmatch(value)
+        or not 7 <= sum(character.isdecimal() for character in value) <= 15
+    ):
+        raise ValueError("Enter a phone number with 7–15 digits and an optional leading plus sign.")
+    return value
+
+
+def _address(value):
+    return _text(value, "Address", 1, 300)
+
+
+def _contact_fields(payload, *, required=False):
+    contact = {}
+    for field, validate in (("phone", _phone), ("address", _address)):
+        if not required and field not in payload:
+            continue
+        value = payload.get(field)
+        if isinstance(value, str):
+            value = value.strip()
+        contact[field] = None if not required and value in (None, "") else validate(value)
+    return contact
+
+
 def _new_password(value):
     return _text(value, "Password", 10, 128)
 
@@ -222,14 +271,14 @@ def _password_matches(password_hash, value):
     return check_password_hash(password_hash, password)
 
 
-def _insert_user(connection, fields, password_hash):
+def _insert_user(connection, fields, password_hash, *, phone=None, address=None):
     inserted = connection.execute(
         """
-        INSERT INTO users (username, display_name, role, is_active, password_hash)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO users (username, display_name, role, is_active, password_hash, phone, address)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(username) DO NOTHING
         """,
-        (*fields, password_hash),
+        (*fields, password_hash, phone, address),
     )
     if inserted.rowcount == 0:
         return None
@@ -247,6 +296,33 @@ def get_session():
     return _session_response()
 
 
+@auth.post("/auth/register")
+def register():
+    if current_user() is not None:
+        abort(409, description="You are already signed in to a library account.")
+
+    payload = _json_body()
+    try:
+        fields = _account_fields({**payload, "role": "member", "is_active": True}, new_account=True)
+        contact = _contact_fields(payload, required=True)
+        password = _new_password(payload.get("password"))
+    except ValueError as error:
+        abort(400, description=str(error))
+
+    password_hash = generate_password_hash(password, method="scrypt")
+    loan = None
+    with write_transaction() as connection:
+        user = _insert_user(connection, fields, password_hash, **contact)
+        if user is None:
+            abort(409, description="That username is already in use.")
+        if "book_id" in payload:
+            from .circulation import checkout_registered_member
+
+            loan = checkout_registered_member(connection, payload["book_id"], user["id"])
+
+    return _replace_session(user, loan=loan), 201
+
+
 @auth.post("/auth/login")
 def login():
     payload = _json_body()
@@ -254,7 +330,9 @@ def login():
         username = _username(payload.get("username"))
     except ValueError:
         username = ""
-    user = get_db().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    user = get_db().execute(
+        "SELECT id, password_hash, is_active, session_version FROM users WHERE username = ?", (username,)
+    ).fetchone()
     password_hash = user["password_hash"] if user else UNKNOWN_PASSWORD_HASH
     matches = _password_matches(password_hash, payload.get("password"))
     if not matches or user is None or not user["is_active"]:
@@ -313,8 +391,20 @@ def list_members():
 @auth.get("/users")
 @require_roles("admin")
 def list_users():
-    users = get_db().execute("SELECT id, username, display_name, role, is_active FROM users ORDER BY username")
-    return jsonify([_public_user(user) for user in users])
+    users = get_db().execute(
+        "SELECT id, username, display_name, role, is_active, phone, address FROM users ORDER BY username"
+    )
+    return jsonify([_admin_user(user) for user in users])
+
+
+@auth.get("/users/<user_id>")
+@require_roles("admin")
+def get_user(user_id):
+    user_id = _parse_user_id(user_id)
+    user = _user_row(get_db(), user_id)
+    if user is None:
+        abort(404, description="Account not found.")
+    return jsonify(_admin_user(user))
 
 
 @auth.post("/users")
@@ -323,6 +413,7 @@ def create_user():
     payload = _json_body()
     try:
         fields = _account_fields(payload, new_account=True)
+        contact = _contact_fields(payload)
         password = _new_password(payload.get("password"))
     except ValueError as error:
         abort(400, description=str(error))
@@ -331,21 +422,20 @@ def create_user():
     connection = get_db()
     with connection:
         _begin_admin_write(connection)
-        user = _insert_user(connection, fields, password_hash)
+        user = _insert_user(connection, fields, password_hash, **contact)
         if user is None:
             abort(409, description="That username is already in use.")
-    return jsonify(_public_user(user)), 201
+    return jsonify(_admin_user(user)), 201
 
 
 @auth.put("/users/<user_id>")
 @require_roles("admin")
 def update_user(user_id):
-    if not USER_ID.fullmatch(user_id) or not 1 <= int(user_id) <= 2**63 - 1:
-        abort(404, description="Account not found.")
-    user_id = int(user_id)
+    user_id = _parse_user_id(user_id)
     payload = _json_body()
     try:
         fields = _account_fields(payload, new_account=False)
+        contact = _contact_fields(payload)
         password = _new_password(payload["password"]) if "password" in payload else None
     except ValueError as error:
         abort(400, description=str(error))
@@ -384,16 +474,20 @@ def update_user(user_id):
         connection.execute(
             """
             UPDATE users SET username = ?, display_name = ?, role = ?, is_active = ?,
-                password_hash = COALESCE(?, password_hash), session_version = session_version + ?
+                password_hash = COALESCE(?, password_hash), session_version = session_version + ?,
+                phone = ?, address = ?
             WHERE id = ?
             """,
-            (*fields, password_hash, invalidate, user_id),
+            (
+                *fields, password_hash, invalidate,
+                contact.get("phone", previous["phone"]), contact.get("address", previous["address"]), user_id,
+            ),
         )
         updated = _user_row(connection, user_id)
 
     if actor["id"] == user_id and invalidate:
         session["session_version"] = updated["session_version"]
-    return jsonify(_public_user(updated))
+    return jsonify(_admin_user(updated))
 
 
 @click.command("create-user")

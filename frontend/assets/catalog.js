@@ -8,6 +8,11 @@
             instructions: 'Select the member who will borrow this copy.',
             notice: 'Book checked out.'
         },
+        borrow: {
+            label: 'Borrow book',
+            instructions: 'This starts a 14-day loan on your member account. You can check the due date in My loans.',
+            notice: 'Book borrowed. See My loans for the due date.'
+        },
         reserve: {
             label: 'Reserve book',
             instructions: 'Add this title to your reservations. Check My reservations to see when a copy is ready.',
@@ -27,6 +32,8 @@
             const date = $filter('date');
             let allBooks = [];
             let requestVersion = 0;
+            let readyBooks = new Set();
+            let reservationVersion = 0;
 
             vm.user = currentUser;
             vm.isStaff = SessionService.isStaff(currentUser);
@@ -36,6 +43,15 @@
             vm.today = date(new Date(), 'yyyy-MM-dd');
             vm.notice = Notice.take('catalog');
 
+            function loadReadyBooks() {
+                const version = ++reservationVersion;
+                return CirculationService.reservations().then(function (holds) {
+                    if (version === reservationVersion) {
+                        readyBooks = new Set(holds.filter((hold) => hold.status === 'ready').map((hold) => hold.book_id));
+                    }
+                }).catch(() => undefined);
+            }
+
             vm.load = function (refreshCatalog) {
                 const version = ++requestVersion;
                 const search = (vm.filters.search || '').trim();
@@ -44,11 +60,12 @@
                 const filtered = Boolean(search || category);
                 const fullList = (refreshCatalog || !vm.summary || !filtered) ? BookService.list() : $q.resolve(allBooks);
                 const displayList = filtered ? BookService.list({ search: search, category: category }) : fullList;
+                const reservations = (refreshCatalog || !vm.summary) && vm.user?.role === 'member' ? loadReadyBooks() : undefined;
 
                 vm.loading = true;
                 vm.error = '';
 
-                return $q.all([fullList, displayList]).then(function ([completeList, visibleList]) {
+                return $q.all([fullList, displayList, reservations]).then(function ([completeList, visibleList]) {
                     if (version !== requestVersion) {
                         return;
                     }
@@ -94,6 +111,8 @@
                 return book.loan_count < book.total_copies ? 'Reserved' : 'Checked out';
             };
 
+            vm.canBorrow = (book) => book.available_copies > 0 || readyBooks.has(book.id);
+
             vm.loadMembers = function () {
                 const dialog = vm.dialog;
                 dialog.loadingMembers = true;
@@ -132,6 +151,9 @@
                         loan.due_date = date(dialog.dueDate, 'yyyy-MM-dd');
                     }
                     return CirculationService.checkout(loan);
+                }
+                if (dialog.action === 'borrow') {
+                    return CirculationService.selfBorrow(bookId);
                 }
                 return dialog.action === 'reserve' ? CirculationService.reserve(bookId) : BookService.remove(bookId);
             }

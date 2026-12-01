@@ -63,10 +63,11 @@
     }
 
     app.controller('LoansController', [
-        'currentUser', 'SessionService', 'CirculationService', 'Api',
-        function (currentUser, SessionService, CirculationService, Api) {
+        'currentUser', 'SessionService', 'CirculationService', 'Api', 'Notice',
+        function (currentUser, SessionService, CirculationService, Api, Notice) {
             const vm = this;
             vm.isStaff = SessionService.isStaff(currentUser);
+            vm.notice = Notice.take('loans');
             vm.statusLabel = loanStatus;
             vm.canReturn = (loan) => vm.isStaff && loan.status !== 'returned';
             const open = (loan) => loan.status !== 'returned';

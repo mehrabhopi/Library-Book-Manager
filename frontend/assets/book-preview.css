@@ -43,6 +43,7 @@
 .preview-record dt { color: var(--muted); font-weight: 550; }
 .preview-record dd { text-align: end; overflow-wrap: anywhere; min-width: 0; }
 .preview-guide-label { color: var(--muted); font-size: 0.88rem; }
+.preview-borrow { margin-top: 0.9rem; }
 .preview-digital { display: grid; gap: 0.75rem; }
 .preview-digital > p { color: var(--muted); }
 .preview-digital-actions, .preview-source-links { display: flex; gap: 0.55rem 0.8rem; flex-wrap: wrap; }

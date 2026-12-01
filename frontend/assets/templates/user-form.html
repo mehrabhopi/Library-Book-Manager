@@ -44,6 +44,18 @@
                     <p class="field-hint" id="user-password-hint" ng-bind="editor.isEditing ? 'Leave blank to keep the current password. A new password needs 10 to 128 characters.' : 'Use 10 to 128 characters.'"></p>
                     <p class="field-error" ng-if="(userForm.$submitted || userForm.password.$touched) && userForm.password.$invalid">Enter a password with at least 10 characters.</p>
                 </div>
+                <div class="field">
+                    <label for="user-phone">Phone number <span class="optional-label">Optional</span></label>
+                    <input id="user-phone" name="phone" type="tel" maxlength="40" autocomplete="off"
+                           ng-pattern="editor.phonePattern" ng-model="editor.profile.phone" aria-describedby="user-phone-hint"
+                           ng-attr-aria-invalid="{{!!((userForm.$submitted || userForm.phone.$touched) && userForm.phone.$invalid)}}">
+                    <p id="user-phone-hint" class="field-hint">Use 7 to 15 digits, with a country code if needed.</p>
+                    <p class="field-error" ng-if="(userForm.$submitted || userForm.phone.$touched) && userForm.phone.$invalid">Enter a valid phone number.</p>
+                </div>
+                <div class="field">
+                    <label for="user-address">Address <span class="optional-label">Optional</span></label>
+                    <textarea id="user-address" name="address" maxlength="300" rows="2" autocomplete="off" ng-model="editor.profile.address"></textarea>
+                </div>
                 <div class="field account-status-field">
                     <label class="checkbox-label" for="user-active"><input id="user-active" type="checkbox" ng-disabled="editor.editingSelf" ng-model="editor.profile.is_active"> Active account</label>
                     <p class="field-hint" ng-bind="editor.editingSelf ? 'Another administrator can change your role or account status.' : 'Inactive users cannot sign in.'"></p>

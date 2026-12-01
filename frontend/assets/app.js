@@ -42,6 +42,7 @@
             .when('/books/:id/edit', view('book-form', 'BookFormController', 'editor', staff))
             .when('/books/:id', view('book-preview', 'BookPreviewController', 'reader'))
             .when('/login', view('login', 'LoginController', 'login'))
+            .when('/join', view('join', 'JoinController', 'join'))
             .when('/account', view('account', 'AccountController', 'account', signedIn))
             .when('/loans', view('loans', 'LoansController', 'loans', members))
             .when('/circulation', view('loans', 'LoansController', 'loans', staff))

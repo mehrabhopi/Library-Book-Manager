@@ -36,29 +36,27 @@
     }]);
 
     app.controller('UserFormController', [
-        '$location', '$routeParams', 'currentUser', 'UserService', 'Api', 'Notice', 'roleLabels',
-        function ($location, $routeParams, currentUser, UserService, Api, Notice, roleLabels) {
+        '$location', '$routeParams', 'currentUser', 'UserService', 'Api', 'Notice', 'roleLabels', 'phonePattern',
+        function ($location, $routeParams, currentUser, UserService, Api, Notice, roleLabels, phonePattern) {
             const vm = this;
             const userId = $routeParams.id;
             vm.isEditing = Boolean(userId);
             vm.editingSelf = String(currentUser.id) === userId;
             vm.roles = ['member', 'librarian', 'admin'].map((role) => ({ id: role, name: roleLabels[role] }));
-            vm.profile = { username: '', display_name: '', role: 'member', is_active: true, password: '' };
+            vm.phonePattern = phonePattern;
+            vm.profile = { username: '', display_name: '', role: 'member', is_active: true, password: '', phone: '', address: '' };
 
             vm.load = function () {
                 vm.loading = true;
                 vm.loadError = '';
-                UserService.list().then(function (users) {
-                    const user = users.find((profile) => String(profile.id) === userId);
-                    if (!user) {
-                        vm.loadError = 'This account could not be found.';
-                        return;
-                    }
+                UserService.get(userId).then(function (user) {
                     vm.profile = {
                         username: user.username,
                         display_name: user.display_name,
                         role: user.role,
                         is_active: user.is_active,
+                        phone: user.phone || '',
+                        address: user.address || '',
                         password: ''
                     };
                 }).catch(function (response) {
@@ -78,6 +76,12 @@
                 const { password, ...profile } = vm.profile;
                 if (password) {
                     profile.password = password;
+                }
+                if (vm.isEditing && form.phone.$pristine) {
+                    delete profile.phone;
+                }
+                if (vm.isEditing && form.address.$pristine) {
+                    delete profile.address;
                 }
                 const operation = vm.isEditing ? UserService.update(userId, profile) : UserService.create(profile);
                 operation.then(function () {

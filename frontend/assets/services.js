@@ -52,7 +52,10 @@
             return token().then((csrf) => Transport('POST', '/api/auth/' + operation, {
                 data: data,
                 token: csrf
-            })).then(applySession).catch(function (response) {
+            })).then(function (payload) {
+                applySession(payload);
+                return payload;
+            }).catch(function (response) {
                 if (response.status !== 403) {
                     return $q.reject(response);
                 }
@@ -65,6 +68,7 @@
             refresh: refresh,
             token: token,
             signIn: (credentials) => authenticate('login', credentials),
+            register: (profile) => authenticate('register', profile),
             signOut: () => authenticate('logout'),
             changePassword: (passwords) => authenticate('password', passwords),
             isStaff: (user) => user?.role === 'admin' || user?.role === 'librarian',
@@ -121,6 +125,7 @@
         return {
             loans: () => Api.get(loans),
             checkout: (loan) => Api.write('POST', loans, loan),
+            selfBorrow: (bookId) => Api.write('POST', item('/api/books', bookId) + '/self-borrow'),
             returnLoan: (id) => Api.write('POST', item(loans, id) + '/return'),
             reservations: () => Api.get(holds),
             reserve: (bookId) => Api.write('POST', holds, { book_id: bookId }),
@@ -132,6 +137,7 @@
         const users = '/api/users';
         return {
             list: () => Api.get(users),
+            get: (id) => Api.get(item(users, id)),
             members: () => Api.get('/api/members'),
             create: (user) => Api.write('POST', users, user),
             update: (id, user) => Api.write('PUT', item(users, id), user)
@@ -151,4 +157,5 @@
     }]);
 
     app.constant('roleLabels', { admin: 'Admin', librarian: 'Librarian', member: 'Member' });
+    app.constant('phonePattern', /^(?=(?:\D*[0-9]){7,15}\D*$)\+?[0-9 ().-]+$/);
 }());

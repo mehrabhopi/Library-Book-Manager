@@ -217,6 +217,59 @@ def test_two_concurrent_checkouts_do_not_oversell_last_copy(app, staff, members)
     assert len(client.get("/api/loans").get_json()) == 1
 
 
+def test_self_borrow_uses_session_member_and_default_due_date(app, staff, members):
+    client, headers = staff
+    book_id = _create_book(client, headers, copies=2)
+    checkout_path = f"/api/books/{book_id}/self-borrow"
+    borrower, borrower_headers = _sign_in(app, members[0]["username"], MEMBER_PASSWORD)
+    other, _ = _sign_in(app, members[1]["username"], MEMBER_PASSWORD)
+    guest = app.test_client()
+    guest_token = guest.get("/api/session").get_json()["csrf_token"]
+
+    assert guest.post(checkout_path, headers={"X-CSRF-Token": guest_token}).status_code == 401
+    assert client.post(checkout_path, headers=headers).status_code == 403
+    custom_due = (date.today() + timedelta(days=45)).isoformat()
+    result = borrower.post(
+        checkout_path, json={"member_id": members[1]["id"], "due_date": custom_due}, headers=borrower_headers
+    )
+    assert result.status_code == 201
+    loan = result.get_json()
+    assert loan["member_id"] == members[0]["id"]
+    assert loan["due_date"] == (date.today() + timedelta(days=14)).isoformat()
+    assert borrower.get("/api/loans").get_json() == [loan]
+    assert other.get("/api/loans").get_json() == []
+    assert borrower.post(checkout_path, headers=borrower_headers).status_code == 409
+
+
+def test_self_borrow_respects_reservation_priority_and_physical_capacity(app, staff, members):
+    client, headers = staff
+    book_id = _create_book(client, headers)
+    checkout_path = f"/api/books/{book_id}/self-borrow"
+    holder, holder_headers = _sign_in(app, members[0]["username"], MEMBER_PASSWORD)
+    visitor, visitor_headers = _sign_in(app, members[1]["username"], MEMBER_PASSWORD)
+
+    hold = holder.post("/api/holds", json={"book_id": book_id}, headers=holder_headers)
+    assert hold.status_code == 201 and hold.get_json()["status"] == "ready"
+    blocked = visitor.post(checkout_path, headers=visitor_headers)
+    assert blocked.status_code == 409 and "reserved" in blocked.get_json()["error"]
+    assert holder.post(checkout_path, headers=holder_headers).status_code == 201
+    assert holder.get("/api/holds").get_json()[0]["status"] == "fulfilled"
+    no_copies = visitor.post(checkout_path, headers=visitor_headers)
+    assert no_copies.status_code == 409 and "No copies" in no_copies.get_json()["error"]
+
+
+def test_self_borrow_rejects_digital_only_and_out_of_range_books(app, staff, members):
+    client, _ = staff
+    result = app.test_cli_runner().invoke(args=["seed-digital"])
+    assert result.exit_code == 0, result.output
+    book = client.get("/api/books?search=The Secret Garden").get_json()[0]
+    borrower, headers = _sign_in(app, members[0]["username"], MEMBER_PASSWORD)
+    unavailable = borrower.post(f"/api/books/{book['id']}/self-borrow", headers=headers)
+    assert unavailable.status_code == 409 and "available online" in unavailable.get_json()["error"]
+    assert borrower.post(f"/api/books/{2**63}/self-borrow", headers=headers).status_code == 404
+    assert borrower.get("/api/loans").get_json() == []
+
+
 def test_migration_imports_existing_loan_once_and_does_not_resurrect_it(tmp_path):
     database = tmp_path / "previous.sqlite3"
     connection = sqlite3.connect(database)

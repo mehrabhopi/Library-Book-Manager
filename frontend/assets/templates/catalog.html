@@ -102,7 +102,7 @@
                         <th scope="col" role="columnheader" class="year-cell">Published</th>
                         <th scope="col" role="columnheader" class="copies-cell">Copies</th>
                         <th scope="col" role="columnheader" class="status-cell">Status</th>
-                        <th scope="col" role="columnheader" class="action-column" ng-if="catalog.user">Actions</th>
+                        <th scope="col" role="columnheader" class="action-column">Actions</th>
                     </tr>
                 </thead>
                 <tbody role="rowgroup">
@@ -130,7 +130,10 @@
                             <span class="status-pill" ng-class="book.available_copies > 0 || (book.digital && !book.total_copies) ? 'status-available' : 'status-borrowed'"
                                   ng-bind="catalog.copyStatus(book)"></span>
                         </td>
-                        <td class="action-column" role="cell" ng-if="catalog.user">
+                        <td class="action-column" role="cell">
+                            <div class="row-actions" ng-if="!catalog.user && book.available_copies > 0">
+                                <a class="row-action loan-action" ng-href="#!/join?book={{book.id}}">Borrow</a>
+                            </div>
                             <div class="row-actions" ng-if="catalog.isStaff">
                                 <button class="row-action loan-action" type="button" ng-if="!book.digital || book.total_copies"
                                         ng-disabled="book.loan_count >= book.total_copies"
@@ -141,6 +144,8 @@
                                         ng-click="catalog.openDialog('remove', book)">Delete</button>
                             </div>
                             <div class="row-actions" ng-if="catalog.user.role === 'member' && (!book.digital || book.total_copies)">
+                                <button class="row-action loan-action" type="button" ng-if="catalog.canBorrow(book)"
+                                        ng-click="catalog.openDialog('borrow', book)">Borrow</button>
                                 <button class="row-action loan-action" type="button" ng-click="catalog.openDialog('reserve', book)">Reserve</button>
                             </div>
                         </td>

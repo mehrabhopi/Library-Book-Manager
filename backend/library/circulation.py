@@ -130,6 +130,8 @@ def _has_open_loan(connection, book_id, member_id):
 
 def _checkout(connection, book, member_id, member_name, due_date, no_copies_message):
     book_id = book["id"]
+    if book["digital_slug"] and book["total_copies"] == 0:
+        abort(409, description="This edition is available online and does not require a loan.")
     if member_id is not None and _has_open_loan(connection, book_id, member_id):
         abort(409, description="This member already has an active loan for this book.")
 
@@ -155,6 +157,22 @@ def _checkout(connection, book, member_id, member_name, due_date, no_copies_mess
     if matched_hold is not None:
         connection.execute("UPDATE holds SET status = 'fulfilled' WHERE id = ?", (matched_hold["id"],))
     return inserted.lastrowid
+
+
+def _checkout_member(connection, book_id, member_id, due_date):
+    book = _catalog_book(connection, book_id)
+    member = _active_member(connection, member_id)
+    loan_id = _checkout(
+        connection, book, member_id, member["display_name"], due_date, "No copies are available to borrow."
+    )
+    return dict(_loan_row(connection, loan_id))
+
+
+def checkout_registered_member(connection, book_id, member_id):
+    """Check out a book for the default term within the caller's write transaction."""
+    if not _valid_id(book_id):
+        abort(400, description="Select a valid book.")
+    return _checkout_member(connection, book_id, member_id, _due_date(None))
 
 
 def checkout_legacy(connection, book_id, borrower_name):
@@ -204,10 +222,17 @@ def add_loan():
     member_id = _body_id(body, "member_id", "member")
     due_date = _due_date(body.get("due_date"))
     with write_transaction() as connection:
-        book = _catalog_book(connection, book_id)
-        member = _active_member(connection, member_id)
-        loan_id = _checkout(connection, book, member_id, member["display_name"], due_date, "No copies are available to borrow.")
-        loan = dict(_loan_row(connection, loan_id))
+        loan = _checkout_member(connection, book_id, member_id, due_date)
+    return jsonify(loan), 201
+
+
+@circulation.post("/books/<book_id>/self-borrow")
+@require_roles("member")
+def self_borrow(book_id):
+    book_id = parse_path_id(book_id, "Book")
+    member_id = current_user()["id"]
+    with write_transaction() as connection:
+        loan = checkout_registered_member(connection, book_id, member_id)
     return jsonify(loan), 201
 
 

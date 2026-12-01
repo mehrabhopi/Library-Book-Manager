@@ -2,7 +2,6 @@
     <div class="page-heading editor-heading"><h1>Sign in</h1></div>
     <section class="panel" aria-label="Library account">
         <form id="login-form" class="book-form" name="loginForm" novalidate ng-submit="login.submit(loginForm)">
-            <p class="intro-copy">Use the account issued by your library.</p>
             <fieldset ng-disabled="login.saving">
                 <legend class="sr-only">Sign-in details</legend>
                 <div class="field">
@@ -26,5 +25,6 @@
                 <button class="button button-primary" type="submit" ng-disabled="login.saving" ng-bind="login.saving ? 'Signing in…' : 'Sign in'"></button>
             </div>
         </form>
+        <div class="auth-alternate"><a href="#!/join">Create member account</a></div>
     </section>
 </div>
