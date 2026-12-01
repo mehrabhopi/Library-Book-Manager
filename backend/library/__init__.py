@@ -13,6 +13,7 @@ FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 VENDOR_FILES = {
     "angular.min.js": "angular",
     "angular-route.min.js": "angular-route",
+    "bootstrap-reboot.min.css": "bootstrap/dist/css",
 }
 
 

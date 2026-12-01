@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" ng-app="libraryApp" ng-strict-di>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#182d33">
+    <title>Library Book Manager</title>
+    <link rel="icon" type="image/png" href="/assets/favicon.png">
+    <link rel="stylesheet" href="/vendor/bootstrap-reboot.min.css">
+    <link rel="stylesheet" href="/assets/styles.css">
+    <script defer src="/vendor/angular.min.js"></script>
+    <script defer src="/vendor/angular-route.min.js"></script>
+    <script defer src="/assets/app.js"></script>
+</head>
+<body>
+    <a class="skip-link" href="#main-content" focus-target="main-content">Skip to content</a>
+    <header class="site-header">
+        <div class="site-header-inner">
+            <a class="brand" href="#!/books">
+                <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>Library Book Manager</span>
+            </a>
+        </div>
+    </header>
+    <main id="main-content" class="page-shell" tabindex="-1" focus-rendered-view>
+        <div ng-view ng-cloak></div>
+    </main>
+    <noscript><p class="page-shell">JavaScript is required to use the Library Book Manager.</p></noscript>
+</body>
+</html>

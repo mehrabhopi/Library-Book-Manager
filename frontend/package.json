@@ -1,0 +1,11 @@
+{
+  "name": "library-book-manager-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AngularJS frontend for the Library Book Manager.",
+  "dependencies": {
+    "angular": "1.8.3",
+    "angular-route": "1.8.3",
+    "bootstrap": "5.3.8"
+  }
+}

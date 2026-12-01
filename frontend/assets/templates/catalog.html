@@ -1,0 +1,164 @@
+<div class="page-heading">
+    <h1 id="catalog-heading">Book catalog</h1>
+    <a class="button button-primary" href="#!/books/new">
+        <span class="plus-icon" aria-hidden="true"></span> Add book
+    </a>
+</div>
+
+<dl class="summary-grid" aria-label="Catalog totals">
+    <div class="summary-card">
+        <dt><span class="summary-marker" aria-hidden="true"></span>Total books</dt>
+        <dd ng-bind="catalog.summary ? (catalog.summary.total | number) : '—'"></dd>
+    </div>
+    <div class="summary-card summary-available">
+        <dt><span class="summary-marker" aria-hidden="true"></span>Available</dt>
+        <dd ng-bind="catalog.summary ? (catalog.summary.available | number) : '—'"></dd>
+    </div>
+    <div class="summary-card summary-borrowed">
+        <dt><span class="summary-marker" aria-hidden="true"></span>Borrowed</dt>
+        <dd ng-bind="catalog.summary ? (catalog.summary.borrowed | number) : '—'"></dd>
+    </div>
+</dl>
+
+<div id="catalog-notice" class="notice notice-success" role="status" tabindex="-1" ng-show="catalog.notice">
+    <span class="check-icon" aria-hidden="true"></span>
+    <span ng-bind="catalog.notice"></span>
+</div>
+
+<section class="panel catalog-panel" aria-label="Books">
+    <form class="catalog-filters" name="catalogFilters" role="search" aria-label="Find books" novalidate>
+        <div class="field field-search">
+            <label for="book-search">Search</label>
+            <div class="search-input">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input id="book-search" type="search" name="search" placeholder="Title or author"
+                       ng-model="catalog.filters.search" ng-model-options="{ debounce: { default: 250, blur: 0 } }"
+                       ng-change="catalog.load()">
+            </div>
+        </div>
+        <div class="field">
+            <label for="category-filter">Category</label>
+            <div class="select-wrap">
+                <select id="category-filter" ng-model="catalog.filters.category"
+                        ng-options="category as category for category in catalog.categories" ng-change="catalog.load()">
+                    <option value="">All categories</option>
+                </select>
+            </div>
+        </div>
+        <div class="field">
+            <label for="sort-order">Sort by</label>
+            <div class="select-wrap">
+                <select id="sort-order" ng-model="catalog.sort">
+                    <option value="title">Title A–Z</option>
+                    <option value="author">Author A–Z</option>
+                    <option value="-created_at">Recently added</option>
+                    <option value="-published_year">Newest publication</option>
+                </select>
+            </div>
+        </div>
+    </form>
+
+    <div class="catalog-results" ng-attr-aria-busy="{{!!catalog.loading}}">
+        <div class="panel-state" ng-if="catalog.loading" role="status">
+            <span class="spinner" aria-hidden="true"></span> Loading books…
+        </div>
+        <div class="panel-state panel-error" ng-if="!catalog.loading && catalog.error">
+            <p role="alert" ng-bind="catalog.error"></p>
+            <button class="button button-secondary" type="button" ng-click="catalog.load(true)">Retry</button>
+        </div>
+
+        <div class="panel-state empty-state" ng-if="!catalog.loading && !catalog.error && !catalog.books.length">
+            <div ng-if="catalog.filters.search || catalog.filters.category">
+                <h2>No matching books</h2>
+                <p>Try a different title, author, or category.</p>
+                <button class="button button-secondary" type="button"
+                        ng-click="catalog.clearFilters(catalogFilters)">Clear filters</button>
+            </div>
+            <div ng-if="!catalog.filters.search && !catalog.filters.category">
+                <h2>The catalog is empty</h2>
+                <p>Add the first book to get started.</p>
+                <a class="button button-secondary" href="#!/books/new">Add a book</a>
+            </div>
+        </div>
+
+        <div ng-if="!catalog.loading && !catalog.error && catalog.books.length">
+            <p class="result-count" role="status">
+                {{catalog.books.length | number}} {{catalog.books.length === 1 ? 'book' : 'books'}}
+            </p>
+            <table id="catalog-table" class="catalog-table" aria-label="Book catalog" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Book</th>
+                        <th scope="col" role="columnheader">Category</th>
+                        <th scope="col" role="columnheader">Published</th>
+                        <th scope="col" role="columnheader">Status</th>
+                        <th scope="col" role="columnheader" class="action-column">Actions</th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    <tr role="row" ng-repeat="book in (catalog.books | orderBy:catalog.sort) track by book.id">
+                        <th class="book-cell" scope="row" role="rowheader">
+                            <span class="book-title" ng-bind="book.title"></span>
+                            <span class="book-author" ng-bind="book.author"></span>
+                        </th>
+                        <td class="category-cell" role="cell">
+                            <span class="mobile-label" aria-hidden="true">Category</span>
+                            <span ng-bind="book.category || '—'"></span>
+                        </td>
+                        <td class="year-cell" role="cell">
+                            <span class="mobile-label" aria-hidden="true">Published</span>
+                            <span ng-bind="book.published_year"></span>
+                        </td>
+                        <td class="status-cell" role="cell">
+                            <span class="status-pill" ng-class="book.is_borrowed ? 'status-borrowed' : 'status-available'"
+                                  ng-bind="book.is_borrowed ? 'Borrowed' : 'Available'"></span>
+                            <span class="borrower" ng-if="book.is_borrowed && book.borrower_name"
+                                  ng-bind="book.borrower_name"></span>
+                        </td>
+                        <td class="action-column" role="cell">
+                            <div class="row-actions">
+                                <button class="row-action loan-action" type="button" ng-if="!book.is_borrowed"
+                                        ng-click="catalog.openDialog('borrow', book)">Borrow</button>
+                                <button class="row-action loan-action" type="button" ng-if="book.is_borrowed"
+                                        ng-click="catalog.openDialog('returnBook', book)">Return</button>
+                                <a class="row-action" ng-href="#!/books/{{book.id}}/edit">Edit</a>
+                                <button class="row-action delete-action" type="button" ng-disabled="book.is_borrowed"
+                                        ng-attr-title="{{book.is_borrowed ? 'Return this book before deleting it.' : ''}}"
+                                        ng-click="catalog.openDialog('remove', book)">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<dialog id="book-dialog" class="book-dialog" catalog-dialog="catalog.dialog"
+        on-dialog-cancel="catalog.closeDialog()" aria-labelledby="dialog-heading" aria-describedby="dialog-instruction">
+    <form class="dialog-form" name="actionForm" novalidate ng-if="catalog.dialog" ng-submit="catalog.confirmAction(actionForm)">
+        <h2 id="dialog-heading" ng-bind="catalog.dialog.details.label"></h2>
+        <p class="dialog-book" ng-bind="catalog.dialog.book.title"></p>
+        <p id="dialog-instruction" class="dialog-instruction" ng-bind="catalog.dialog.details.instruction"></p>
+        <div class="field dialog-field" ng-if="catalog.dialog.action === 'borrow'">
+            <label for="borrower-name">Borrower’s name <span class="required-mark" aria-hidden="true">*</span></label>
+            <input id="borrower-name" name="borrower" type="text" maxlength="120" required data-dialog-focus
+                   ng-model="catalog.dialog.borrowerName" ng-disabled="catalog.dialog.pending"
+                   ng-attr-aria-invalid="{{!!((actionForm.borrower.$touched || actionForm.$submitted) && actionForm.borrower.$invalid)}}"
+                   ng-attr-aria-describedby="{{(actionForm.borrower.$touched || actionForm.$submitted) && actionForm.borrower.$invalid ? 'borrower-error' : undefined}}">
+            <p class="field-error" id="borrower-error" ng-if="(actionForm.borrower.$touched || actionForm.$submitted) && actionForm.borrower.$invalid">
+                Enter the borrower’s name.
+            </p>
+        </div>
+        <p class="notice notice-error" role="alert" ng-if="catalog.dialog.error" ng-bind="catalog.dialog.error"></p>
+        <div class="form-actions">
+            <button class="button button-secondary" type="button" ng-disabled="catalog.dialog.pending"
+                    ng-attr-data-dialog-focus="{{catalog.dialog.action !== 'borrow' ? '' : undefined}}"
+                    ng-click="catalog.closeDialog()">Cancel</button>
+            <button class="button" type="submit" ng-disabled="catalog.dialog.pending"
+                    ng-class="catalog.dialog.action === 'remove' ? 'button-danger' : 'button-primary'">
+                {{catalog.dialog.pending ? 'Saving…' : catalog.dialog.details.label}}
+            </button>
+        </div>
+    </form>
+</dialog>

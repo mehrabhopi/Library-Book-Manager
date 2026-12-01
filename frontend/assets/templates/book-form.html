@@ -1,0 +1,74 @@
+<div class="editor-shell">
+    <a class="back-link" href="#!/books">Book catalog</a>
+    <div class="page-heading editor-heading">
+        <h1 ng-bind="editor.isEditing ? 'Edit book' : 'Add book'"></h1>
+    </div>
+
+    <section class="panel editor-panel" aria-label="Book details" ng-attr-aria-busy="{{!!editor.loading}}">
+        <div class="panel-state" ng-if="editor.loading" role="status">
+            <span class="spinner" aria-hidden="true"></span> Loading book…
+        </div>
+        <div class="panel-state panel-error" ng-if="!editor.loading && editor.loadError">
+            <p role="alert" ng-bind="editor.loadError"></p>
+            <button class="button button-secondary" type="button" ng-click="editor.load()">Retry</button>
+        </div>
+
+        <form id="book-form" name="bookForm" class="book-form" novalidate
+              ng-if="!editor.loading && !editor.loadError" ng-submit="editor.save(bookForm)">
+            <p class="form-note" ng-if="editor.isEditing" ng-bind="editor.originalTitle"></p>
+            <fieldset ng-disabled="editor.saving">
+                <legend class="sr-only">Book details</legend>
+                <div class="field">
+                    <label for="book-title">Title <span class="required-mark" aria-hidden="true">*</span></label>
+                    <input id="book-title" name="title" type="text" maxlength="200" required ng-model="editor.book.title"
+                           ng-attr-aria-invalid="{{!!((bookForm.title.$touched || bookForm.$submitted) && bookForm.title.$invalid)}}"
+                           ng-attr-aria-describedby="{{(bookForm.title.$touched || bookForm.$submitted) && bookForm.title.$invalid ? 'title-error' : undefined}}">
+                    <p class="field-error" id="title-error" ng-if="(bookForm.title.$touched || bookForm.$submitted) && bookForm.title.$invalid">
+                        Enter the title.
+                    </p>
+                </div>
+
+                <div class="field">
+                    <label for="book-author">Author <span class="required-mark" aria-hidden="true">*</span></label>
+                    <input id="book-author" name="author" type="text" maxlength="200" required ng-model="editor.book.author"
+                           ng-attr-aria-invalid="{{!!((bookForm.author.$touched || bookForm.$submitted) && bookForm.author.$invalid)}}"
+                           ng-attr-aria-describedby="{{(bookForm.author.$touched || bookForm.$submitted) && bookForm.author.$invalid ? 'author-error' : undefined}}">
+                    <p class="field-error" id="author-error" ng-if="(bookForm.author.$touched || bookForm.$submitted) && bookForm.author.$invalid">
+                        Enter the author’s name.
+                    </p>
+                </div>
+
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="book-category">Category <span class="optional-label">Optional</span></label>
+                        <input id="book-category" name="category" type="text" maxlength="80" placeholder="e.g. History"
+                               ng-model="editor.book.category">
+                    </div>
+                    <div class="field">
+                        <label for="book-year">Published year <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="book-year" name="year" type="number" inputmode="numeric" step="1" min="1900"
+                               ng-attr-max="{{editor.currentYear}}" required ng-model="editor.book.published_year"
+                               ng-attr-aria-invalid="{{!!((bookForm.year.$touched || bookForm.$submitted) && bookForm.year.$invalid)}}"
+                               ng-attr-aria-describedby="{{(bookForm.year.$touched || bookForm.$submitted) && bookForm.year.$invalid ? 'year-error' : 'year-hint'}}">
+                        <p class="field-hint" id="year-hint" ng-if="!((bookForm.year.$touched || bookForm.$submitted) && bookForm.year.$invalid)">
+                            1900 to {{editor.currentYear}}
+                        </p>
+                        <p class="field-error" id="year-error" ng-if="(bookForm.year.$touched || bookForm.$submitted) && bookForm.year.$invalid">
+                            Enter a whole year from 1900 to {{editor.currentYear}}.
+                        </p>
+                    </div>
+                </div>
+            </fieldset>
+
+            <p class="notice notice-error" role="alert" ng-if="editor.error" ng-bind="editor.error"></p>
+
+            <div class="form-actions">
+                <a class="button button-secondary" href="#!/books" ng-attr-aria-disabled="{{!!editor.saving}}"
+                   ng-click="editor.saving && $event.preventDefault()">Cancel</a>
+                <button class="button button-primary" type="submit" ng-disabled="editor.saving">
+                    {{editor.saving ? 'Saving…' : 'Save book'}}
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
