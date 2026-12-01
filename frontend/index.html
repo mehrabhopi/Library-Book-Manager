@@ -9,11 +9,19 @@
     <link rel="preload" href="/assets/fonts/hedvig-letters-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/vendor/bootstrap-reboot.min.css">
     <link rel="stylesheet" href="/assets/styles.css">
+    <link rel="stylesheet" href="/assets/book-preview.css">
     <script defer src="/vendor/angular.min.js"></script>
     <script defer src="/vendor/angular-route.min.js"></script>
     <script defer src="/assets/app.js"></script>
+    <script defer src="/assets/services.js"></script>
+    <script defer src="/assets/ui.js"></script>
+    <script defer src="/assets/auth.js"></script>
+    <script defer src="/assets/catalog.js"></script>
+    <script defer src="/assets/book-preview.js"></script>
+    <script defer src="/assets/circulation.js"></script>
+    <script defer src="/assets/users.js"></script>
 </head>
-<body>
+<body ng-controller="ShellController as shell">
     <a class="skip-link" href="#main-content" focus-target="main-content">Skip to content</a>
     <header class="site-header">
         <div class="site-header-inner">
@@ -21,10 +29,37 @@
                 <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span>Library Book Manager</span>
             </a>
+            <nav class="site-nav" aria-label="Main navigation" ng-cloak>
+                <a href="#!/books" class="nav-link" ng-attr-aria-current="{{shell.isCurrent('/books') ? 'page' : undefined}}">Catalog</a>
+                <a href="#!/circulation" class="nav-link" ng-if="shell.isStaff()"
+                   ng-attr-aria-current="{{shell.isCurrent('/circulation') ? 'page' : undefined}}">Circulation</a>
+                <a href="#!/loans" class="nav-link" ng-if="shell.session.user.role === 'member'"
+                   ng-attr-aria-current="{{shell.isCurrent('/loans') ? 'page' : undefined}}">My loans</a>
+                <a href="#!/reservations" class="nav-link" ng-if="shell.session.user"
+                   ng-attr-aria-current="{{shell.isCurrent('/reservations') ? 'page' : undefined}}">{{shell.isStaff() ? 'Reservations' : 'My reservations'}}</a>
+                <a href="#!/users" class="nav-link" ng-if="shell.session.user.role === 'admin'"
+                   ng-attr-aria-current="{{shell.isCurrent('/users') ? 'page' : undefined}}">Users</a>
+            </nav>
+            <div class="site-account" ng-if="shell.session.ready" ng-cloak>
+                <a class="nav-link" href="#!/login" ng-if="!shell.session.user"
+                   ng-attr-aria-current="{{shell.isCurrent('/login') ? 'page' : undefined}}">Sign in</a>
+                <a class="nav-link account-link" href="#!/account" ng-if="shell.session.user"
+                   ng-attr-aria-current="{{shell.isCurrent('/account') ? 'page' : undefined}}">
+                    <span ng-bind="shell.session.user.display_name"></span>
+                    <span class="sr-only"> account</span>
+                </a>
+                <button class="nav-sign-out" type="button" ng-if="shell.session.user"
+                        ng-click="shell.signOut()" ng-disabled="shell.signingOut" ng-bind="shell.signingOut ? 'Signing out…' : 'Sign out'"></button>
+            </div>
         </div>
     </header>
     <main id="main-content" class="page-shell" tabindex="-1" focus-rendered-view>
-        <div ng-view ng-cloak></div>
+        <p class="notice notice-error shell-notice" role="alert" ng-if="shell.alert" ng-bind="shell.alert" ng-cloak></p>
+        <div class="panel panel-state panel-error" ng-if="shell.routeError" ng-cloak>
+            <p role="alert" ng-bind="shell.routeError"></p>
+            <button class="button button-secondary" type="button" ng-click="shell.retry()">Retry</button>
+        </div>
+        <div ng-show="!shell.routeError"><div ng-view ng-cloak></div></div>
     </main>
     <noscript><p class="page-shell">JavaScript is required to use the Library Book Manager.</p></noscript>
 </body>

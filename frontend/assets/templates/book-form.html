@@ -58,6 +58,16 @@
                         </p>
                     </div>
                 </div>
+                <div class="field copy-count-field">
+                    <label for="book-copies">Total copies <span class="required-mark" aria-hidden="true">*</span></label>
+                    <input id="book-copies" name="copies" type="number" inputmode="numeric" step="1" min="0" max="10000"
+                           required ng-model="editor.book.total_copies"
+                           ng-attr-aria-invalid="{{!!((bookForm.copies.$touched || bookForm.$submitted) && bookForm.copies.$invalid)}}"
+                           ng-attr-aria-describedby="{{(bookForm.copies.$touched || bookForm.$submitted) && bookForm.copies.$invalid ? 'copies-error' : undefined}}">
+                    <p class="field-error" id="copies-error" ng-if="(bookForm.copies.$touched || bookForm.$submitted) && bookForm.copies.$invalid">
+                        Enter a whole number from 1 to 10,000.
+                    </p>
+                </div>
             </fieldset>
 
             <p class="notice notice-error" role="alert" ng-if="editor.error" ng-bind="editor.error"></p>

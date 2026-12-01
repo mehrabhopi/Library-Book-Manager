@@ -1,0 +1,40 @@
+<div class="editor-shell">
+    <div class="page-heading editor-heading"><h1>My account</h1></div>
+    <section class="panel" aria-label="Profile and password">
+        <div class="account-profile">
+            <strong ng-bind="account.user.display_name"></strong>
+            <span ng-bind="account.user.username"></span>
+            <span ng-bind="account.roleLabel"></span>
+        </div>
+        <form id="account-form" class="book-form" name="passwordForm" novalidate ng-submit="account.submit(passwordForm)">
+            <h2 class="form-heading">Change password</h2>
+            <fieldset ng-disabled="account.saving">
+                <legend class="sr-only">Password details</legend>
+                <div class="field">
+                    <label for="current-password">Current password</label>
+                    <input id="current-password" name="current" type="password" maxlength="128" autocomplete="current-password"
+                           required ng-trim="false" ng-model="account.passwords.current_password">
+                    <p class="field-error" ng-if="(passwordForm.$submitted || passwordForm.current.$touched) && passwordForm.current.$invalid">Enter your current password.</p>
+                </div>
+                <div class="field">
+                    <label for="new-password">New password</label>
+                    <input id="new-password" name="newPassword" type="password" minlength="10" maxlength="128" autocomplete="new-password"
+                           required ng-trim="false" ng-model="account.passwords.new_password" aria-describedby="new-password-hint">
+                    <p class="field-hint" id="new-password-hint">Use 10 to 128 characters.</p>
+                    <p class="field-error" ng-if="(passwordForm.$submitted || passwordForm.newPassword.$touched) && passwordForm.newPassword.$invalid">Enter a new password with at least 10 characters.</p>
+                </div>
+                <div class="field">
+                    <label for="confirm-password">Confirm new password</label>
+                    <input id="confirm-password" name="confirmPassword" type="password" maxlength="128" autocomplete="new-password"
+                           required ng-trim="false" ng-model="account.passwords.confirm">
+                    <p class="field-error" ng-if="(passwordForm.$submitted || passwordForm.confirmPassword.$touched) && account.passwords.new_password !== account.passwords.confirm">Enter the same new password again.</p>
+                </div>
+            </fieldset>
+            <p class="notice notice-error" role="alert" ng-if="account.error" ng-bind="account.error"></p>
+            <p class="notice notice-success" role="status" ng-if="account.notice" ng-bind="account.notice"></p>
+            <div class="form-actions">
+                <button class="button button-primary" type="submit" ng-disabled="account.saving" ng-bind="account.saving ? 'Saving…' : 'Change password'"></button>
+            </div>
+        </form>
+    </section>
+</div>

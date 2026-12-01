@@ -1,0 +1,63 @@
+<div class="page-heading catalog-heading">
+    <h1 ng-bind="loans.isStaff ? 'Circulation' : 'My loans'"></h1>
+    <a class="button button-secondary" href="#!/books" ng-if="loans.isStaff">Check out from catalog</a>
+</div>
+
+<p id="loan-notice" class="notice notice-success shell-notice" role="status" ng-if="loans.notice" ng-bind="loans.notice"></p>
+
+<section class="panel" aria-label="Loan records" ng-attr-aria-busy="{{!!loans.loading}}">
+    <div class="ledger-toolbar" role="group" aria-label="Filter loans">
+        <button ng-repeat="tab in loans.tabs track by tab.id" class="ledger-tab" type="button"
+                ng-attr-aria-pressed="{{loans.activeTab === tab.id}}" ng-bind="tab.label" ng-click="loans.selectTab(tab)"></button>
+    </div>
+    <div class="panel-state" ng-if="loans.loading" role="status">
+        <span class="spinner" aria-hidden="true"></span> Loading loans…
+    </div>
+    <div class="panel-state panel-error" ng-if="!loans.loading && loans.error">
+        <p role="alert" ng-bind="loans.error"></p>
+        <button class="button button-secondary" type="button" ng-click="loans.load()">Retry</button>
+    </div>
+    <div class="panel-state" ng-if="!loans.loading && !loans.error && !loans.rows.length">
+        <p ng-bind="loans.emptyMessage"></p>
+    </div>
+    <table id="loans-table" class="catalog-table record-table" role="table" aria-label="Loans"
+           ng-if="!loans.loading && !loans.error && loans.rows.length">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Book</th>
+                <th scope="col" role="columnheader" ng-if="loans.isStaff">Member</th>
+                <th scope="col" role="columnheader">Checked out</th>
+                <th scope="col" role="columnheader">Due</th>
+                <th scope="col" role="columnheader" ng-if="loans.activeTab === 'returned'">Returned</th>
+                <th scope="col" role="columnheader" class="status-cell">Status</th>
+                <th scope="col" role="columnheader" class="action-column" ng-if="loans.isStaff && loans.activeTab !== 'returned'">Actions</th>
+            </tr>
+        </thead>
+        <tbody role="rowgroup">
+            <tr role="row" ng-repeat="loan in loans.rows track by loan.id">
+                <th scope="row" role="rowheader" class="book-cell"><span class="book-title" ng-bind="loan.title"></span></th>
+                <td role="cell" class="record-detail" ng-if="loans.isStaff"><span class="mobile-label" aria-hidden="true">Member</span><span ng-bind="loan.member_name"></span></td>
+                <td role="cell" class="record-detail date-cell"><span class="mobile-label" aria-hidden="true">Checked out</span><time ng-attr-datetime="{{loan.checked_out_at}}">{{loan.checked_out_at | date:'MMM d, y'}}</time></td>
+                <td role="cell" class="record-detail date-cell"><span class="mobile-label" aria-hidden="true">Due</span><time ng-attr-datetime="{{loan.due_date}}">{{loan.due_date | calendarDate}}</time></td>
+                <td role="cell" class="record-detail date-cell" ng-if="loans.activeTab === 'returned'"><span class="mobile-label" aria-hidden="true">Returned</span><time ng-attr-datetime="{{loan.returned_at}}">{{loan.returned_at | date:'MMM d, y'}}</time></td>
+                <td role="cell" class="status-cell"><span class="status-pill" ng-class="'status-' + loan.status" ng-bind="loans.statusLabel[loan.status]"></span></td>
+                <td role="cell" class="action-column" ng-if="loans.isStaff && loans.activeTab !== 'returned'">
+                    <div class="row-actions"><button class="row-action loan-action" type="button" ng-if="loans.canReturn(loan)" ng-click="loans.openDialog(loan)">Return</button></div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<dialog id="return-dialog" class="book-dialog" action-dialog="loans.dialog" on-dialog-cancel="loans.closeDialog()" aria-labelledby="return-heading">
+    <form class="dialog-form" ng-if="loans.dialog" ng-submit="loans.confirmAction()">
+        <h2 id="return-heading">Return book</h2>
+        <p class="dialog-book" ng-bind="loans.dialog.row.title"></p>
+        <p class="dialog-instruction">Confirm this copy has been returned by {{loans.dialog.row.member_name}}.</p>
+        <p class="notice notice-error" role="alert" ng-if="loans.dialog.error" ng-bind="loans.dialog.error"></p>
+        <div class="form-actions">
+            <button class="button button-secondary" type="button" data-dialog-focus ng-disabled="loans.dialog.pending" ng-click="loans.closeDialog()">Cancel</button>
+            <button class="button button-primary" type="submit" ng-disabled="loans.dialog.pending" ng-bind="loans.dialog.pending ? 'Saving…' : 'Return book'"></button>
+        </div>
+    </form>
+</dialog>

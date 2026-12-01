@@ -2,37 +2,38 @@ from datetime import date
 
 from flask import Blueprint, abort, current_app, jsonify, request, url_for
 
-from .db import get_db
+from .auth import current_user, require_roles
+from .circulation import STAFF_ROLES, checkout_legacy, json_object, parse_path_id, return_legacy
+from .db import MAX_COPIES, get_db, write_transaction
+from .digital import edition_links
 
 
 books = Blueprint("books", __name__)
 BOOK_PATH = "/books/<book_id>"
-MAX_BOOK_ID = 2**63 - 1
+BOOK_SUMMARY = """
+WITH open_loans AS (
+    SELECT book_id, count(*) AS total, min(member_name) AS borrower_name
+    FROM loans WHERE returned_at IS NULL GROUP BY book_id
+), queued_holds AS (
+    SELECT book_id, count(*) AS total
+    FROM holds WHERE status = 'queued' GROUP BY book_id
+)
+SELECT b.id, b.title, b.author, b.category, b.published_year, b.created_at, b.total_copies,
+    max(b.total_copies - coalesce(l.total, 0) - coalesce(h.total, 0), 0) AS available_copies,
+    coalesce(l.total, 0) AS loan_count,
+    coalesce(h.total, 0) AS on_hold_count,
+    CASE WHEN l.total = 1 THEN l.borrower_name END AS borrower_name, d.slug AS digital_slug
+FROM books AS b
+LEFT JOIN open_loans AS l ON l.book_id = b.id
+LEFT JOIN queued_holds AS h ON h.book_id = b.id
+LEFT JOIN digital_editions AS d ON d.book_id = b.id
+"""
 
 
 @books.url_value_preprocessor
 def parse_book_id(_endpoint, values):
-    if values is None or "book_id" not in values:
-        return
-
-    raw = values["book_id"]
-    if len(raw) > 19 or not raw.isascii() or not raw.isdecimal():
-        abort(404, description="Book not found.")
-
-    book_id = int(raw)
-    if not 1 <= book_id <= MAX_BOOK_ID:
-        abort(404, description="Book not found.")
-    values["book_id"] = book_id
-
-
-def _json_body():
-    try:
-        payload = request.get_json(silent=True)
-    except RecursionError:
-        payload = None
-    if not isinstance(payload, dict):
-        abort(400, description="Send a valid JSON object.")
-    return payload
+    if values is not None and "book_id" in values:
+        values["book_id"] = parse_path_id(values["book_id"], "Book")
 
 
 def _text(payload, key, label, limit, required=True):
@@ -55,7 +56,7 @@ def _text(payload, key, label, limit, required=True):
 
 
 def _book_fields():
-    payload = _json_body()
+    payload = json_object()
     title = _text(payload, "title", "Title", 200)
     author = _text(payload, "author", "Author", 200)
     category = _text(payload, "category", "Category", 80, required=False)
@@ -63,20 +64,33 @@ def _book_fields():
     current_year = date.today().year
     if type(year) is not int or not 1900 <= year <= current_year:
         abort(400, description=f"Published year must be a whole number from 1900 to {current_year}.")
-    return title, author, category, year
+    total_copies = payload.get("total_copies")
+    if "total_copies" in payload and (type(total_copies) is not int or not 0 <= total_copies <= MAX_COPIES):
+        abort(400, description=f"Total copies must be a whole number from 0 to {MAX_COPIES:,}.")
+    return title, author, category, year, total_copies
 
 
-def _serialize(row):
+def _is_staff():
+    user = current_user()
+    return user is not None and user["role"] in STAFF_ROLES
+
+
+def _serialize(row, include_borrower):
     book = dict(row)
-    book["is_borrowed"] = bool(book["is_borrowed"])
+    slug = book.pop("digital_slug")
+    if slug is not None:
+        book["digital"] = edition_links(slug)
+    book["is_borrowed"] = book["loan_count"] > 0
+    if not include_borrower:
+        book.pop("borrower_name")
     return book
 
 
-def _find_book(connection, book_id):
-    row = connection.execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+def _find_book(connection, book_id, include_borrower=True):
+    row = connection.execute(BOOK_SUMMARY + " WHERE b.id = ?", (book_id,)).fetchone()
     if row is None:
         abort(404, description="Book not found.")
-    return _serialize(row)
+    return _serialize(row, include_borrower)
 
 
 @books.get("/books")
@@ -84,24 +98,28 @@ def list_books():
     search = request.args.get("search", "").strip().casefold()
     category = request.args.get("category", "").strip().casefold()
     rows = get_db().execute(
-        """
-        SELECT * FROM books
-        WHERE (? = '' OR instr(casefold(title), ?) > 0 OR instr(casefold(author), ?) > 0)
-          AND (? = '' OR casefold(category) = ?)
-        ORDER BY id
+        BOOK_SUMMARY + """
+        WHERE (? = '' OR instr(casefold(b.title), ?) > 0 OR instr(casefold(b.author), ?) > 0)
+          AND (? = '' OR casefold(b.category) = ?)
+        ORDER BY b.id
         """,
         (search, search, search, category, category),
     )
-    return jsonify([_serialize(row) for row in rows])
+    include_borrower = _is_staff()
+    return jsonify([_serialize(row, include_borrower) for row in rows])
 
 
 @books.post("/books")
+@require_roles(*STAFF_ROLES)
 def add_book():
     fields = _book_fields()
-    connection = get_db()
-    with connection:
+    with write_transaction() as connection:
         inserted = connection.execute(
-            "INSERT INTO books (title, author, category, published_year) VALUES (?, ?, ?, ?)", fields
+            """
+            INSERT INTO books (title, author, category, published_year, total_copies)
+            VALUES (?, ?, ?, ?, coalesce(?, 1))
+            """,
+            fields,
         )
         book = _find_book(connection, inserted.lastrowid)
     location = url_for("books.get_book", book_id=book["id"])
@@ -110,58 +128,60 @@ def add_book():
 
 @books.get(BOOK_PATH)
 def get_book(book_id):
-    return jsonify(_find_book(get_db(), book_id))
+    return jsonify(_find_book(get_db(), book_id, _is_staff()))
 
 
 @books.put(BOOK_PATH)
+@require_roles(*STAFF_ROLES)
 def edit_book(book_id):
-    fields = _book_fields()
-    connection = get_db()
-    with connection:
+    title, author, category, year, total_copies = _book_fields()
+    with write_transaction() as connection:
+        current = _find_book(connection, book_id)
+        if current.get("digital") and (title.casefold(), author.casefold()) != (
+            current["title"].casefold(), current["author"].casefold()
+        ):
+            abort(409, description="The title and author identify the linked PDF edition and cannot be changed.")
+        if total_copies is not None and total_copies < current["loan_count"]:
+            abort(409, description="Total copies cannot be lower than the number currently on loan.")
         connection.execute(
-            "UPDATE books SET title = ?, author = ?, category = ?, published_year = ? WHERE id = ?",
-            (*fields, book_id),
+            """
+            UPDATE books SET title = ?, author = ?, category = ?, published_year = ?,
+                total_copies = coalesce(?, total_copies)
+            WHERE id = ?
+            """,
+            (title, author, category, year, total_copies, book_id),
         )
         book = _find_book(connection, book_id)
     return jsonify(book)
 
 
 @books.delete(BOOK_PATH)
+@require_roles(*STAFF_ROLES)
 def delete_book(book_id):
-    connection = get_db()
-    with connection:
-        deleted = connection.execute(
-            "DELETE FROM books WHERE id = ? AND is_borrowed = 0", (book_id,)
-        )
-        if deleted.rowcount == 0:
-            _find_book(connection, book_id)
-            abort(409, description="Return this book before deleting it.")
+    with write_transaction() as connection:
+        book = _find_book(connection, book_id)
+        if book["loan_count"]:
+            abort(409, description="Return all copies of this book before deleting it.")
+        if book["on_hold_count"]:
+            abort(409, description="Clear all active holds for this book before deleting it.")
+        connection.execute("DELETE FROM books WHERE id = ?", (book_id,))
     return current_app.response_class(status=204, mimetype="application/json")
 
 
-def _change_loan(book_id, borrower_name, conflict_message):
-    is_borrowed = borrower_name is not None
-    connection = get_db()
-    with connection:
-        updated = connection.execute(
-            """
-            UPDATE books SET is_borrowed = ?, borrower_name = ?
-            WHERE id = ? AND is_borrowed = ?
-            """,
-            (is_borrowed, borrower_name, book_id, not is_borrowed),
-        )
+@books.post(f"{BOOK_PATH}/borrow")
+@require_roles(*STAFF_ROLES)
+def borrow_book(book_id):
+    borrower_name = _text(json_object(), "borrower_name", "Borrower name", 120)
+    with write_transaction() as connection:
+        checkout_legacy(connection, book_id, borrower_name)
         book = _find_book(connection, book_id)
-        if updated.rowcount == 0:
-            abort(409, description=conflict_message)
     return jsonify(book)
 
 
-@books.post(f"{BOOK_PATH}/borrow")
-def borrow_book(book_id):
-    borrower_name = _text(_json_body(), "borrower_name", "Borrower name", 120)
-    return _change_loan(book_id, borrower_name, "This book is already borrowed.")
-
-
 @books.post(f"{BOOK_PATH}/return")
+@require_roles(*STAFF_ROLES)
 def return_book(book_id):
-    return _change_loan(book_id, None, "This book is already available.")
+    with write_transaction() as connection:
+        return_legacy(connection, book_id)
+        book = _find_book(connection, book_id)
+    return jsonify(book)

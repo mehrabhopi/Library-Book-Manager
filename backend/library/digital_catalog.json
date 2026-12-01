@@ -1,0 +1,12 @@
+[
+  {"slug":"secret-garden","title":"The Secret Garden","author":"Frances Hodgson Burnett","published_year":1911,"category":"Fiction","source_url":"https://www.gutenberg.org/ebooks/17396"},
+  {"slug":"railway-children","title":"The Railway Children","author":"E. Nesbit","published_year":1906,"category":"Fiction","source_url":"https://www.gutenberg.org/ebooks/1874"},
+  {"slug":"wind-in-the-willows","title":"The Wind in the Willows","author":"Kenneth Grahame","published_year":1908,"category":"Fiction","source_url":"https://www.gutenberg.org/ebooks/289"},
+  {"slug":"anne-of-green-gables","title":"Anne of Green Gables","author":"L. M. Montgomery","published_year":1908,"category":"Fiction","source_url":"https://www.gutenberg.org/ebooks/45"},
+  {"slug":"call-of-the-wild","title":"The Call of the Wild","author":"Jack London","published_year":1903,"category":"Adventure","source_url":"https://www.gutenberg.org/ebooks/215"},
+  {"slug":"hound-of-the-baskervilles","title":"The Hound of the Baskervilles","author":"Arthur Conan Doyle","published_year":1902,"category":"Mystery","source_url":"https://www.gutenberg.org/ebooks/2852"},
+  {"slug":"man-who-was-thursday","title":"The Man Who Was Thursday","author":"G. K. Chesterton","published_year":1908,"category":"Mystery","source_url":"https://www.gutenberg.org/ebooks/1695"},
+  {"slug":"wonderful-wizard-of-oz","title":"The Wonderful Wizard of Oz","author":"L. Frank Baum","published_year":1900,"category":"Fantasy","source_url":"https://www.gutenberg.org/ebooks/55"},
+  {"slug":"house-of-mirth","title":"The House of Mirth","author":"Edith Wharton","published_year":1905,"category":"Fiction","source_url":"https://www.gutenberg.org/ebooks/284"},
+  {"slug":"tale-of-peter-rabbit","title":"The Tale of Peter Rabbit","author":"Beatrix Potter","published_year":1902,"category":"Children’s","source_url":"https://www.gutenberg.org/ebooks/14838"}
+]

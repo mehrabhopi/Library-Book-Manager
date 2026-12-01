@@ -1,0 +1,61 @@
+<div class="page-heading catalog-heading">
+    <h1 ng-bind="reservations.isStaff ? 'Reservations' : 'My reservations'"></h1>
+    <a class="button button-secondary" href="#!/books" ng-if="!reservations.isStaff">Browse catalog</a>
+</div>
+
+<p id="reservation-notice" class="notice notice-success shell-notice" role="status" ng-if="reservations.notice" ng-bind="reservations.notice"></p>
+
+<section class="panel" aria-label="Reservation records" ng-attr-aria-busy="{{!!reservations.loading}}">
+    <div class="ledger-toolbar" role="group" aria-label="Filter reservations">
+        <button ng-repeat="tab in reservations.tabs track by tab.id" class="ledger-tab" type="button"
+                ng-attr-aria-pressed="{{reservations.activeTab === tab.id}}" ng-bind="tab.label" ng-click="reservations.selectTab(tab)"></button>
+    </div>
+    <div class="panel-state" ng-if="reservations.loading" role="status">
+        <span class="spinner" aria-hidden="true"></span> Loading reservations…
+    </div>
+    <div class="panel-state panel-error" ng-if="!reservations.loading && reservations.error">
+        <p role="alert" ng-bind="reservations.error"></p>
+        <button class="button button-secondary" type="button" ng-click="reservations.load()">Retry</button>
+    </div>
+    <div class="panel-state" ng-if="!reservations.loading && !reservations.error && !reservations.rows.length">
+        <p ng-bind="reservations.emptyMessage"></p>
+    </div>
+    <table id="reservations-table" class="catalog-table record-table" role="table" aria-label="Reservations"
+           ng-if="!reservations.loading && !reservations.error && reservations.rows.length">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Book</th>
+                <th scope="col" role="columnheader" ng-if="reservations.isStaff">Member</th>
+                <th scope="col" role="columnheader">Requested</th>
+                <th scope="col" role="columnheader" ng-if="reservations.activeTab === 'open'">Queue position</th>
+                <th scope="col" role="columnheader" class="status-cell">Status</th>
+                <th scope="col" role="columnheader" class="action-column" ng-if="reservations.activeTab === 'open'">Actions</th>
+            </tr>
+        </thead>
+        <tbody role="rowgroup">
+            <tr role="row" ng-repeat="hold in reservations.rows track by hold.id">
+                <th scope="row" role="rowheader" class="book-cell"><span class="book-title" ng-bind="hold.title"></span></th>
+                <td role="cell" class="record-detail" ng-if="reservations.isStaff"><span class="mobile-label" aria-hidden="true">Member</span><span ng-bind="hold.member_name"></span></td>
+                <td role="cell" class="record-detail date-cell"><span class="mobile-label" aria-hidden="true">Requested</span><time ng-attr-datetime="{{hold.created_at}}">{{hold.created_at | date:'MMM d, y'}}</time></td>
+                <td role="cell" class="record-detail date-cell" ng-if="reservations.activeTab === 'open'"><span class="mobile-label" aria-hidden="true">Queue position</span><span ng-bind="hold.position || '—'"></span></td>
+                <td role="cell" class="status-cell"><span class="status-pill" ng-class="'status-' + hold.status" ng-bind="reservations.statusLabel[hold.status]"></span></td>
+                <td role="cell" class="action-column" ng-if="reservations.activeTab === 'open'">
+                    <div class="row-actions"><button class="row-action delete-action" type="button" ng-if="reservations.canCancel(hold)" ng-click="reservations.openDialog(hold)">Cancel</button></div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<dialog id="reservation-dialog" class="book-dialog" action-dialog="reservations.dialog" on-dialog-cancel="reservations.closeDialog()" aria-labelledby="reservation-heading">
+    <form class="dialog-form" ng-if="reservations.dialog" ng-submit="reservations.confirmAction()">
+        <h2 id="reservation-heading">Cancel reservation</h2>
+        <p class="dialog-book" ng-bind="reservations.dialog.row.title"></p>
+        <p class="dialog-instruction">This removes the reservation from the queue.</p>
+        <p class="notice notice-error" role="alert" ng-if="reservations.dialog.error" ng-bind="reservations.dialog.error"></p>
+        <div class="form-actions">
+            <button class="button button-secondary" type="button" data-dialog-focus ng-disabled="reservations.dialog.pending" ng-click="reservations.closeDialog()">Keep reservation</button>
+            <button class="button button-danger" type="submit" ng-disabled="reservations.dialog.pending" ng-bind="reservations.dialog.pending ? 'Saving…' : 'Cancel reservation'"></button>
+        </div>
+    </form>
+</dialog>

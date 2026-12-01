@@ -1,0 +1,30 @@
+<div class="editor-shell login-shell">
+    <div class="page-heading editor-heading"><h1>Sign in</h1></div>
+    <section class="panel" aria-label="Library account">
+        <form id="login-form" class="book-form" name="loginForm" novalidate ng-submit="login.submit(loginForm)">
+            <p class="intro-copy">Use the account issued by your library.</p>
+            <fieldset ng-disabled="login.saving">
+                <legend class="sr-only">Sign-in details</legend>
+                <div class="field">
+                    <label for="login-username">Username</label>
+                    <input id="login-username" type="text" name="username" autocomplete="username" autocapitalize="none"
+                           maxlength="32" required ng-model="login.credentials.username"
+                           ng-attr-aria-invalid="{{!!((loginForm.$submitted || loginForm.username.$touched) && loginForm.username.$invalid)}}">
+                    <p class="field-error" ng-if="(loginForm.$submitted || loginForm.username.$touched) && loginForm.username.$invalid">Enter your username.</p>
+                </div>
+                <div class="field">
+                    <label for="login-password">Password</label>
+                    <input id="login-password" type="password" name="password" autocomplete="current-password"
+                           maxlength="128" required ng-trim="false" ng-model="login.credentials.password"
+                           ng-attr-aria-invalid="{{!!((loginForm.$submitted || loginForm.password.$touched) && loginForm.password.$invalid)}}">
+                    <p class="field-error" ng-if="(loginForm.$submitted || loginForm.password.$touched) && loginForm.password.$invalid">Enter your password.</p>
+                </div>
+            </fieldset>
+            <p class="notice notice-error" role="alert" ng-if="login.error" ng-bind="login.error"></p>
+            <div class="form-actions">
+                <a class="button button-secondary" href="#!/books">Browse catalog</a>
+                <button class="button button-primary" type="submit" ng-disabled="login.saving" ng-bind="login.saving ? 'Signing in…' : 'Sign in'"></button>
+            </div>
+        </form>
+    </section>
+</div>

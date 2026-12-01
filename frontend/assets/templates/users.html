@@ -1,0 +1,48 @@
+<div class="page-heading catalog-heading">
+    <h1>Users</h1>
+    <a class="button button-primary" href="#!/users/new"><span class="plus-icon" aria-hidden="true"></span> Add user</a>
+</div>
+
+<p id="user-notice" class="notice notice-success shell-notice" role="status" ng-if="users.notice" ng-bind="users.notice"></p>
+
+<section class="panel" aria-label="User accounts" ng-attr-aria-busy="{{!!users.loading}}">
+    <div class="directory-filters" role="search" aria-label="Find accounts">
+        <div class="field">
+            <label for="user-search">Search accounts</label>
+            <div class="search-input">
+                <span class="search-icon" aria-hidden="true"></span>
+                <input id="user-search" type="search" placeholder="Name, username, or role" ng-model="users.search" ng-change="users.filter()">
+            </div>
+        </div>
+    </div>
+    <div class="panel-state" ng-if="users.loading" role="status"><span class="spinner" aria-hidden="true"></span> Loading users…</div>
+    <div class="panel-state panel-error" ng-if="!users.loading && users.error">
+        <p role="alert" ng-bind="users.error"></p>
+        <button class="button button-secondary" type="button" ng-click="users.load()">Retry</button>
+    </div>
+    <div class="panel-state" ng-if="!users.loading && !users.error && !users.visible.length">
+        <p ng-bind="users.search ? 'No accounts match your search.' : 'There are no user accounts.'"></p>
+    </div>
+    <table id="users-table" class="catalog-table record-table" aria-label="User accounts" role="table"
+           ng-if="!users.loading && !users.error && users.visible.length">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Account</th>
+                <th scope="col" role="columnheader">Role</th>
+                <th scope="col" role="columnheader" class="status-cell">Status</th>
+                <th scope="col" role="columnheader" class="action-column">Actions</th>
+            </tr>
+        </thead>
+        <tbody role="rowgroup">
+            <tr role="row" ng-repeat="user in (users.visible | orderBy:'display_name') track by user.id">
+                <th class="book-cell" scope="row" role="rowheader">
+                    <span class="book-title" ng-bind="user.display_name"></span>
+                    <span class="book-author" ng-bind="user.username"></span>
+                </th>
+                <td class="record-detail" role="cell"><span class="mobile-label" aria-hidden="true">Role</span><span ng-bind="users.roleLabels[user.role]"></span></td>
+                <td class="status-cell" role="cell"><span class="status-pill" ng-class="user.is_active ? 'status-available' : 'status-cancelled'" ng-bind="user.is_active ? 'Active' : 'Inactive'"></span></td>
+                <td class="action-column" role="cell"><div class="row-actions"><a class="row-action" ng-href="#!/users/{{user.id}}/edit">Edit</a></div></td>
+            </tr>
+        </tbody>
+    </table>
+</section>

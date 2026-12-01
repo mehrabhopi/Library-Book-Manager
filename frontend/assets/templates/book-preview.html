@@ -1,0 +1,68 @@
+<section class="book-preview" aria-labelledby="book-preview-heading">
+    <a class="back-link" href="#!/books">Book catalog</a>
+    <div class="panel-state" ng-if="reader.loading" role="status">
+        <span class="spinner" aria-hidden="true"></span> Loading preview…
+    </div>
+    <div class="panel-state panel-error" ng-if="reader.error">
+        <p role="alert" ng-bind="reader.error"></p>
+        <button class="button button-secondary" type="button" ng-click="reader.load()">Retry</button>
+    </div>
+
+    <div class="book-preview-grid" ng-if="reader.book && !reader.loading && !reader.error">
+        <div class="book-preview-details">
+            <h1 id="book-preview-heading" ng-bind="reader.book.title"></h1>
+            <p class="preview-credit" ng-bind="reader.book.author"></p>
+            <dl class="preview-record">
+                <div><dt>Published</dt><dd ng-bind="reader.book.published_year"></dd></div>
+                <div ng-if="reader.book.category"><dt>Category</dt><dd ng-bind="reader.book.category"></dd></div>
+                <div ng-if="!reader.book.digital || reader.book.total_copies"><dt>Copies available</dt><dd>{{reader.book.available_copies}} of {{reader.book.total_copies}}</dd></div>
+            </dl>
+            <div class="preview-digital" ng-if="reader.book.digital">
+                <p>Public-domain digital edition</p>
+                <div class="preview-digital-actions">
+                    <button class="button button-primary" id="read-pdf" type="button" ng-click="reader.showPdf()">Read PDF</button>
+                    <a class="button button-secondary" ng-href="{{reader.book.digital.pdf_url}}" download>Download PDF</a>
+                </div>
+                <div class="preview-source-links">
+                    <a ng-href="{{reader.book.digital.source_url}}" target="_blank" rel="noopener noreferrer">Source edition</a>
+                    <a ng-href="{{reader.book.digital.source_text_url}}" target="_blank" rel="noopener noreferrer">Original text</a>
+                </div>
+            </div>
+            <p class="preview-guide-label" ng-if="!reader.book.digital">Library reading guide</p>
+        </div>
+        <div class="preview-reader" id="book-reader" aria-label="Book preview pages">
+            <div class="reader-stage" aria-live="polite" aria-atomic="true">
+                <div class="reader-cover" ng-if="reader.currentPage === 0">
+                    <span class="reader-cover-imprint" aria-hidden="true">Library collection</span>
+                    <span class="reader-cover-title" aria-hidden="true" ng-bind="reader.book.title"></span>
+                    <span class="reader-cover-author" aria-hidden="true" ng-bind="reader.book.author"></span>
+                    <span class="sr-only">Cover</span>
+                </div>
+                <article class="reader-paper" ng-if="reader.currentPage > 0">
+                    <span class="reader-paper-imprint">Library reading guide</span>
+                    <h2 ng-bind="reader.pages[reader.currentPage - 1].heading"></h2>
+                    <p ng-bind="reader.pages[reader.currentPage - 1].text"></p>
+                    <span class="reader-page-number">{{reader.currentPage}}</span>
+                </article>
+            </div>
+            <nav class="reader-navigation" aria-label="Preview pages">
+                <button class="button button-secondary" type="button" ng-click="reader.turn(reader.currentPage - 1)"
+                        ng-disabled="reader.currentPage === 0">Previous</button>
+                <span class="reader-position" role="status">{{reader.currentPage === 0 ? 'Cover' : 'Page ' + reader.currentPage + ' of ' + reader.pages.length}}</span>
+                <button class="button button-primary" type="button" ng-click="reader.turn(reader.currentPage + 1)"
+                        ng-disabled="reader.currentPage === reader.pages.length">Next</button>
+            </nav>
+        </div>
+    </div>
+
+    <section class="pdf-reader" id="pdf-reader" ng-if="reader.pdfOpen && reader.book.digital" aria-labelledby="pdf-reader-heading">
+        <div class="pdf-reader-header">
+            <h2 id="pdf-reader-heading" tabindex="-1">Digital edition</h2>
+            <div class="preview-digital-actions">
+                <a class="button button-secondary" ng-href="{{reader.book.digital.pdf_url}}" target="_blank" rel="noopener noreferrer">Open in new tab</a>
+                <button class="button button-secondary" type="button" ng-click="reader.hidePdf()">Close PDF</button>
+            </div>
+        </div>
+        <iframe ng-src="{{reader.book.digital.pdf_url}}" title="{{reader.book.title}} PDF"></iframe>
+    </section>
+</section>

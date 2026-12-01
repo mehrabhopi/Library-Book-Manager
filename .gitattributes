@@ -1,0 +1,3 @@
+# Preserve the bundled reading files byte for byte.
+frontend/assets/ebooks/*.txt binary
+frontend/assets/ebooks/*.pdf binary

@@ -1,0 +1,59 @@
+<div class="editor-shell">
+    <a class="back-link" href="#!/users">Users</a>
+    <div class="page-heading editor-heading"><h1 ng-bind="editor.isEditing ? 'Edit user' : 'Add user'"></h1></div>
+
+    <section class="panel" aria-label="Account details" ng-attr-aria-busy="{{!!editor.loading}}">
+        <div class="panel-state" ng-if="editor.loading" role="status"><span class="spinner" aria-hidden="true"></span> Loading account…</div>
+        <div class="panel-state panel-error" ng-if="!editor.loading && editor.loadError">
+            <p role="alert" ng-bind="editor.loadError"></p>
+            <button class="button button-secondary" type="button" ng-click="editor.load()">Retry</button>
+        </div>
+        <form id="user-form" name="userForm" class="book-form" novalidate
+              ng-if="!editor.loading && !editor.loadError" ng-submit="editor.save(userForm)">
+            <fieldset ng-disabled="editor.saving">
+                <legend class="sr-only">User account</legend>
+                <div class="field">
+                    <label for="user-display-name">Display name</label>
+                    <input id="user-display-name" name="displayName" type="text" maxlength="100"
+                           autocomplete="off" required ng-model="editor.profile.display_name"
+                           ng-attr-aria-invalid="{{!!((userForm.$submitted || userForm.displayName.$touched) && userForm.displayName.$invalid)}}">
+                    <p class="field-error" ng-if="(userForm.$submitted || userForm.displayName.$touched) && userForm.displayName.$invalid">Enter the display name.</p>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="user-username">Username</label>
+                        <input id="user-username" name="username" type="text" maxlength="32" autocapitalize="none" autocomplete="off"
+                               required ng-pattern="/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/" ng-model="editor.profile.username"
+                               aria-describedby="user-username-hint" ng-attr-aria-invalid="{{!!((userForm.$submitted || userForm.username.$touched) && userForm.username.$invalid)}}">
+                        <p class="field-hint" id="user-username-hint">Use 3 to 32 characters, starting with a letter or number. Dots, underscores, and hyphens are allowed.</p>
+                        <p class="field-error" ng-if="(userForm.$submitted || userForm.username.$touched) && userForm.username.$invalid">Enter a valid username.</p>
+                    </div>
+                    <div class="field">
+                        <label for="user-role">Role</label>
+                        <div class="select-wrap">
+                            <select id="user-role" name="role" required ng-disabled="editor.editingSelf" ng-model="editor.profile.role"
+                                    ng-options="role.id as role.name for role in editor.roles"></select>
+                        </div>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="user-password">{{editor.isEditing ? 'New password' : 'Password'}} <span class="optional-label" ng-if="editor.isEditing">Optional</span></label>
+                    <input id="user-password" name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password"
+                           ng-required="!editor.isEditing" ng-trim="false" ng-model="editor.profile.password" aria-describedby="user-password-hint"
+                           ng-attr-aria-invalid="{{!!((userForm.$submitted || userForm.password.$touched) && userForm.password.$invalid)}}">
+                    <p class="field-hint" id="user-password-hint" ng-bind="editor.isEditing ? 'Leave blank to keep the current password. A new password needs 10 to 128 characters.' : 'Use 10 to 128 characters.'"></p>
+                    <p class="field-error" ng-if="(userForm.$submitted || userForm.password.$touched) && userForm.password.$invalid">Enter a password with at least 10 characters.</p>
+                </div>
+                <div class="field account-status-field">
+                    <label class="checkbox-label" for="user-active"><input id="user-active" type="checkbox" ng-disabled="editor.editingSelf" ng-model="editor.profile.is_active"> Active account</label>
+                    <p class="field-hint" ng-bind="editor.editingSelf ? 'Another administrator can change your role or account status.' : 'Inactive users cannot sign in.'"></p>
+                </div>
+            </fieldset>
+            <p class="notice notice-error" role="alert" ng-if="editor.error" ng-bind="editor.error"></p>
+            <div class="form-actions">
+                <a class="button button-secondary" href="#!/users" ng-attr-aria-disabled="{{!!editor.saving}}" ng-click="editor.saving && $event.preventDefault()">Cancel</a>
+                <button class="button button-primary" type="submit" ng-disabled="editor.saving" ng-bind="editor.saving ? 'Saving…' : 'Save user'"></button>
+            </div>
+        </form>
+    </section>
+</div>

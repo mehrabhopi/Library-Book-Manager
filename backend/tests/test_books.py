@@ -1,8 +1,10 @@
 from datetime import date, datetime
 
 import pytest
+from werkzeug.security import generate_password_hash
 
 from backend.library import create_app
+from backend.library.db import get_db
 
 
 BOOK = {
@@ -11,16 +13,38 @@ BOOK = {
     "category": "Fiction",
     "published_year": 1969,
 }
+STAFF_PASSWORD = "catalog-test-password"
+STAFF_PASSWORD_HASH = generate_password_hash(STAFF_PASSWORD)
 
 
 @pytest.fixture
 def app(tmp_path):
-    return create_app({"TESTING": True, "DATABASE": str(tmp_path / "library.sqlite3")})
+    return create_app({
+        "TESTING": True,
+        "DATABASE": str(tmp_path / "library.sqlite3"),
+        "SECRET_KEY": "catalog-test-only",
+    })
 
 
 @pytest.fixture
 def client(app):
-    return app.test_client()
+    with app.app_context():
+        connection = get_db()
+        with connection:
+            connection.execute(
+                "INSERT INTO users (username, display_name, password_hash, role) VALUES (?, ?, ?, ?)",
+                ("catalog.staff", "Catalog Staff", STAFF_PASSWORD_HASH, "librarian"),
+            )
+    client = app.test_client()
+    session = client.get("/api/session").get_json()
+    login = client.post(
+        "/api/auth/login",
+        json={"username": "catalog.staff", "password": STAFF_PASSWORD},
+        headers={"X-CSRF-Token": session["csrf_token"]},
+    )
+    assert login.status_code == 200
+    client.environ_base["HTTP_X_CSRF_TOKEN"] = login.get_json()["csrf_token"]
+    return client
 
 
 @pytest.fixture
